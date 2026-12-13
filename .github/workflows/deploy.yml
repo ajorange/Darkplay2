@@ -1,7 +1,3 @@
-# Builds DarkPlay and publishes it to GitHub Pages.
-# Runs automatically on every push, or by hand from the Actions tab.
-#
-# One-time setup in the repo: Settings -> Pages -> Source: "GitHub Actions".
 name: Deploy to GitHub Pages
 
 on:
@@ -14,9 +10,8 @@ permissions:
   pages: write
   id-token: write
 
-# Only one deployment at a time; let a running one finish.
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
@@ -34,6 +29,41 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Restore source folders
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p src/components src/data src/hooks src/lib src/utils
+
+          move_if_present() {
+            local source="$1"
+            local destination="$2"
+            if [[ -f "$source" ]]; then
+              mkdir -p "$(dirname "$destination")"
+              mv -f "$source" "$destination"
+            fi
+          }
+
+          move_if_present App.tsx src/App.tsx
+          move_if_present main.tsx src/main.tsx
+          move_if_present index.css src/index.css
+
+          for file in Catalog.tsx CursorFX.tsx Footer.tsx GamePlayer.tsx Hangar.tsx Header.tsx Hero.tsx LegalModal.tsx MeteorDefense.tsx Modal.tsx PlanetNav.tsx Starfield.tsx icons.tsx; do
+            move_if_present "$file" "src/components/$file"
+          done
+
+          move_if_present fallbackGames.ts src/data/fallbackGames.ts
+
+          for file in useDialog.ts useGames.ts useMediaQuery.ts; do
+            move_if_present "$file" "src/hooks/$file"
+          done
+
+          for file in audio.ts fx.ts games.ts ranks.ts ships.tsx storage.ts; do
+            move_if_present "$file" "src/lib/$file"
+          done
+
+          move_if_present cn.ts src/utils/cn.ts
 
       - name: Install dependencies
         run: npm ci
